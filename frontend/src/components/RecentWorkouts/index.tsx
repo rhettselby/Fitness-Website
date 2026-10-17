@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { SelectedPage } from "@/shared/types";
 import { API_URL } from "@/lib/config";
 import { TokenService } from "@/utils/auth";
-import { XMarkIcon, ChatBubbleBottomCenterTextIcon } from "@heroicons/react/24/solid";
+import { XMarkIcon, ChatBubbleBottomCenterTextIcon, HeartIcon } from "@heroicons/react/24/solid";
 
 type Props = {
   setSelectedPage: (value: SelectedPage) => void;
@@ -11,6 +11,8 @@ type Props = {
 
 type Workout = {
   comment_count: number;
+  like_count: number;
+  liked: boolean;
   id: number;
   type: "cardio" | "gym" | "sport";
   activity: string;
@@ -382,6 +384,31 @@ const RecentWorkouts = ({ setSelectedPage }: Props) => {
     }
   };
 
+  const handleLike = async (workout: Workout) => {
+    try {
+      const response = await fetch(`${API_URL}/api/fitness/api/likes/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${TokenService.getAccessToken()}`,
+        },
+        body: JSON.stringify({ workout_id: workout.id, workout_type: workout.type }),
+      });
+      const data = await response.json();
+      if (data.success) {
+        setWorkouts((prev) =>
+          prev.map((w) =>
+            w.id === workout.id && w.type === workout.type
+              ? { ...w, liked: data.liked, like_count: data.like_count }
+              : w
+          )
+        );
+      }
+    } catch (error) {
+      console.error("Error toggling like:", error);
+    }
+  };
+
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     const now = new Date();
@@ -414,6 +441,19 @@ const RecentWorkouts = ({ setSelectedPage }: Props) => {
     return cleaned || activity;
   };
 
+  const LikeButton = ({ workout }: { workout: Workout }) => (
+    <button
+      onClick={() => handleLike(workout)}
+      className={`flex items-center gap-0.5 text-xs font-bold transition-colors ${
+        workout.liked ? "text-red-500" : "text-gray-300 hover:text-red-400"
+      }`}
+      title={workout.liked ? "Unlike" : "Like"}
+    >
+      <HeartIcon className="h-5 w-5" />
+      {workout.like_count > 0 && workout.like_count}
+    </button>
+  );
+
   const CardTopRow = ({ workout }: { workout: Workout }) => (
     <div className="flex items-center justify-between px-3 pt-3 flex-shrink-0">
       <div className="flex items-center gap-1.5 min-w-0">
@@ -432,18 +472,21 @@ const RecentWorkouts = ({ setSelectedPage }: Props) => {
           </span>
         )}
       </div>
-      <button
-        onClick={() => handleCommentClick(workout)}
-        className="relative text-primary-500 hover:text-primary-700 transition-colors flex-shrink-0 ml-1"
-        title="View Comments"
-      >
-        <ChatBubbleBottomCenterTextIcon className="h-5 w-5" />
-        {workout.comment_count > 0 && (
-          <span className="absolute top-0 right-0 translate-x-1/2 -translate-y-1/2 bg-primary-500/90 text-white text-[9px] font-bold rounded-full h-3.5 w-3.5 flex items-center justify-center">
-            {workout.comment_count > 9 ? "9+" : workout.comment_count}
-          </span>
-        )}
-      </button>
+      <div className="flex items-center gap-3 flex-shrink-0 ml-1">
+        <LikeButton workout={workout} />
+        <button
+          onClick={() => handleCommentClick(workout)}
+          className="relative text-primary-500 hover:text-primary-700 transition-colors"
+          title="View Comments"
+        >
+          <ChatBubbleBottomCenterTextIcon className="h-5 w-5" />
+          {workout.comment_count > 0 && (
+            <span className="absolute top-0 right-0 translate-x-1/2 -translate-y-1/2 bg-primary-500/90 text-white text-[9px] font-bold rounded-full h-3.5 w-3.5 flex items-center justify-center">
+              {workout.comment_count > 9 ? "9+" : workout.comment_count}
+            </span>
+          )}
+        </button>
+      </div>
     </div>
   );
 
@@ -652,18 +695,21 @@ const RecentWorkouts = ({ setSelectedPage }: Props) => {
                             className={`relative w-[92px] flex-shrink-0 flex items-center justify-center border-l border-gray-200 [&>svg]:scale-110 ${typeTint(workout.type)}`}
                           >
                             <WorkoutToon type={workout.type} activity={stripSource(workout.activity)} />
-                            <button
-                              onClick={() => handleCommentClick(workout)}
-                              className="absolute top-2 right-2 text-primary-500 hover:text-primary-700 transition-colors"
-                              title="View Comments"
-                            >
-                              <ChatBubbleBottomCenterTextIcon className="h-5 w-5" />
-                              {workout.comment_count > 0 && (
-                                <span className="absolute -top-1 -right-1 bg-primary-500/90 text-white text-[9px] font-bold rounded-full h-4 w-4 flex items-center justify-center">
-                                  {workout.comment_count > 9 ? "9+" : workout.comment_count}
-                                </span>
-                              )}
-                            </button>
+                            <div className="absolute top-2 right-2 flex items-center gap-2">
+                              <LikeButton workout={workout} />
+                              <button
+                                onClick={() => handleCommentClick(workout)}
+                                className="relative text-primary-500 hover:text-primary-700 transition-colors"
+                                title="View Comments"
+                              >
+                                <ChatBubbleBottomCenterTextIcon className="h-5 w-5" />
+                                {workout.comment_count > 0 && (
+                                  <span className="absolute -top-1 -right-1 bg-primary-500/90 text-white text-[9px] font-bold rounded-full h-4 w-4 flex items-center justify-center">
+                                    {workout.comment_count > 9 ? "9+" : workout.comment_count}
+                                  </span>
+                                )}
+                              </button>
+                            </div>
                             <span
                               className={`absolute bottom-1.5 right-1.5 text-[9px] font-extrabold px-2 py-0.5 rounded-full ${typeColor(workout.type)}`}
                             >

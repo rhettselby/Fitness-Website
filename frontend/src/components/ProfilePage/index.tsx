@@ -5,6 +5,7 @@ import { SelectedPage } from "@/shared/types";
 import { API_URL } from "@/lib/config";
 import { TokenService } from "@/utils/auth";
 import WorkoutCalendar from "./WorkoutCalendar";
+import WeeklyInsightCard from "./WeeklyInsightCard";
 
 type Workout = {
   id: number;
@@ -258,6 +259,9 @@ const ProfilePage = () => {
             </form>
           )}
         </div>
+
+        {/* ── AI Weekly Insight (renders nothing until the user has one) ── */}
+        <WeeklyInsightCard />
 
         {/* ── Workouts Section ── */}
         <div className="bg-white rounded-lg shadow-md p-5 sm:p-8">
