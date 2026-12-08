@@ -272,7 +272,14 @@ const ProfilePage = () => {
           {workouts.length === 0 ? (
             <p className="text-gray-500">No workouts logged yet.</p>
           ) : (
-            <WorkoutCalendar workouts={workouts} />
+            <WorkoutCalendar
+              workouts={workouts}
+              onWorkoutDateChange={(type, id, newDate) =>
+                setWorkouts((prev) =>
+                  prev.map((w) => (w.type === type && w.id === id ? { ...w, date: newDate } : w))
+                )
+              }
+            />
           )}
         </div>
 

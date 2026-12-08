@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeftIcon, ChevronRightIcon, XMarkIcon } from "@heroicons/react/24/solid";
+import {
+  CalendarDaysIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/solid";
+import ChangeWorkoutDate from "./ChangeWorkoutDate";
 
 type WorkoutType = "cardio" | "gym" | "sport";
 
@@ -14,7 +20,13 @@ type Workout = {
 
 type Props = {
   workouts: Workout[];
+  // Called after the backend has saved a new date, with the date it saved.
+  // Without it the calendar is read-only.
+  onWorkoutDateChange?: (type: WorkoutType, id: number, newDate: string) => void;
 };
+
+// Cardio, gym and sport ids each count from 1, so a key needs both.
+const workoutKey = (workout: Workout) => `${workout.type}-${workout.id}`;
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MAX_DOTS = 3;
@@ -53,7 +65,7 @@ const typeBadge = (type: WorkoutType) => `${typeDot(type)} text-white`;
 
 const typeLabel = (type: WorkoutType) => TYPE_LABEL[type] ?? type;
 
-const WorkoutCalendar = ({ workouts }: Props) => {
+const WorkoutCalendar = ({ workouts, onWorkoutDateChange }: Props) => {
   const today = new Date();
   const [cursor, setCursor] = useState(() => {
     const now = new Date();
@@ -61,6 +73,13 @@ const WorkoutCalendar = ({ workouts }: Props) => {
   });
   const [direction, setDirection] = useState(0);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  // The one workout in the open day modal whose date is being changed, if any.
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+
+  const openDay = (date: Date | null) => {
+    setEditingKey(null);
+    setSelectedDate(date);
+  };
 
   const byDay = useMemo(() => {
     const map = new Map<string, Workout[]>();
@@ -132,6 +151,20 @@ const WorkoutCalendar = ({ workouts }: Props) => {
   while (cells.length % 7 !== 0) cells.push(null);
 
   const selectedWorkouts = selectedDate ? byDay.get(dayKey(selectedDate)) ?? [] : [];
+
+  // Follow the workout to its new day so the user sees where it landed. The cursor
+  // is set directly rather than through goToMonth: the nav bounds still reflect the
+  // old dates until the parent re-renders with the moved workout.
+  const handleDateSaved = (workout: Workout, newDate: string) => {
+    onWorkoutDateChange?.(workout.type, workout.id, newDate);
+    const moved = new Date(newDate);
+    const target = monthIndex(moved.getFullYear(), moved.getMonth());
+    if (target !== cursorIndex) {
+      setDirection(target > cursorIndex ? 1 : -1);
+      setCursor(fromMonthIndex(target));
+    }
+    openDay(new Date(moved.getFullYear(), moved.getMonth(), moved.getDate()));
+  };
 
   useEffect(() => {
     if (!selectedDate) return;
@@ -242,7 +275,7 @@ const WorkoutCalendar = ({ workouts }: Props) => {
               <button
                 key={day}
                 type="button"
-                onClick={() => setSelectedDate(date)}
+                onClick={() => openDay(date)}
                 aria-label={`${date.toLocaleDateString("en-US", {
                   month: "long",
                   day: "numeric",
@@ -255,7 +288,7 @@ const WorkoutCalendar = ({ workouts }: Props) => {
                 <span className="flex items-center gap-0.5 pb-0.5">
                   {dayWorkouts.slice(0, MAX_DOTS).map((workout) => (
                     <span
-                      key={`${workout.type}-${workout.id}`}
+                      key={workoutKey(workout)}
                       className={`h-1.5 w-1.5 rounded-full ${typeDot(workout.type)}`}
                     />
                   ))}
@@ -310,7 +343,7 @@ const WorkoutCalendar = ({ workouts }: Props) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={(e) => {
-              if (e.target === e.currentTarget) setSelectedDate(null);
+              if (e.target === e.currentTarget) openDay(null);
             }}
           >
             <motion.div
@@ -336,7 +369,7 @@ const WorkoutCalendar = ({ workouts }: Props) => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSelectedDate(null)}
+                  onClick={() => openDay(null)}
                   aria-label="Close"
                   className="text-white/70 hover:text-white flex-shrink-0 ml-2"
                 >
@@ -346,7 +379,7 @@ const WorkoutCalendar = ({ workouts }: Props) => {
 
               <div className="flex-grow overflow-y-auto p-4 space-y-3">
                 {selectedWorkouts.map((workout) => (
-                  <div key={`${workout.type}-${workout.id}`} className="bg-white/10 p-3 rounded-lg">
+                  <div key={workoutKey(workout)} className="bg-white/10 p-3 rounded-lg">
                     <div className="flex flex-wrap items-center gap-2 mb-1">
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${typeBadge(
@@ -367,7 +400,24 @@ const WorkoutCalendar = ({ workouts }: Props) => {
                         })}
                       </span>
                       {workout.duration ? <span>{workout.duration} min</span> : null}
+                      {onWorkoutDateChange && editingKey !== workoutKey(workout) && (
+                        <button
+                          type="button"
+                          onClick={() => setEditingKey(workoutKey(workout))}
+                          className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 font-semibold text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+                        >
+                          <CalendarDaysIcon className="h-4 w-4" />
+                          Change date
+                        </button>
+                      )}
                     </div>
+                    {onWorkoutDateChange && editingKey === workoutKey(workout) && (
+                      <ChangeWorkoutDate
+                        workout={workout}
+                        onSaved={(newDate) => handleDateSaved(workout, newDate)}
+                        onCancel={() => setEditingKey(null)}
+                      />
+                    )}
                   </div>
                 ))}
               </div>

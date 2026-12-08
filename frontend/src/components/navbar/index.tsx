@@ -6,7 +6,7 @@ import useMediaQuery from "@/hooks/useMediaQuery";
 import ActionButton from "@/shared/ActionButton";
 import Login from "@/components/Login";
 import { API_URL } from "@/lib/config";
-import { TokenService } from "@/utils/auth";
+import { TokenService, authFetch } from "@/utils/auth";
 
 type Props = {
   isTopOfPage: boolean;
@@ -36,13 +36,7 @@ const Navbar = ({ isTopOfPage, selectedPage, setSelectedPage }: Props) => {
       return;
     }
     try {
-      const response = await fetch(`${API_URL}/users/api/check-auth-jwt/`, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      const response = await authFetch(`${API_URL}/users/api/check-auth-jwt/`);
       if (!response.ok) {
         setIsAuthenticated(false);
         setUsername("");

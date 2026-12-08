@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { SelectedPage } from "@/shared/types";
 import { API_URL } from "@/lib/config";
-import { TokenService } from "@/utils/auth";
+import { authFetch } from "@/utils/auth";
 import { XMarkIcon, ChatBubbleBottomCenterTextIcon, HeartIcon } from "@heroicons/react/24/solid";
 
 type Props = {
@@ -263,11 +263,7 @@ const RecentWorkouts = ({ setSelectedPage }: Props) => {
   useEffect(() => {
     const fetchRecentWorkouts = async () => {
       try {
-        const response = await fetch(`${API_URL}/api/posts/recent-workouts/`, {
-          headers: {
-            Authorization: `Bearer ${TokenService.getAccessToken()}`,
-          },
-        });
+        const response = await authFetch(`${API_URL}/api/posts/recent-workouts/`);
         const data = await response.json();
         setWorkouts(data.workouts || []);
         if (data.user) setCurrentUser(data.user);
@@ -309,11 +305,8 @@ const RecentWorkouts = ({ setSelectedPage }: Props) => {
     formData.append("image", file);
     formData.append("workout_type", workoutType);
     try {
-      const response = await fetch(`${API_URL}/api/fitness/api/add-image/${workoutId}/`, {
+      const response = await authFetch(`${API_URL}/api/fitness/api/add-image/${workoutId}/`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${TokenService.getAccessToken()}`,
-        },
         body: formData,
       });
       const data = await response.json();
@@ -360,12 +353,9 @@ const RecentWorkouts = ({ setSelectedPage }: Props) => {
     if (!selectedWorkout || !newComment.trim()) return;
     setCommentError(null);
     try {
-      const response = await fetch(`${API_URL}/api/fitness/api/comments/`, {
+      const response = await authFetch(`${API_URL}/api/fitness/api/comments/`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${TokenService.getAccessToken()}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           workout_id: selectedWorkout.id,
           workout_type: selectedWorkout.type,
@@ -386,12 +376,9 @@ const RecentWorkouts = ({ setSelectedPage }: Props) => {
 
   const handleLike = async (workout: Workout) => {
     try {
-      const response = await fetch(`${API_URL}/api/fitness/api/likes/`, {
+      const response = await authFetch(`${API_URL}/api/fitness/api/likes/`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${TokenService.getAccessToken()}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ workout_id: workout.id, workout_type: workout.type }),
       });
       const data = await response.json();
@@ -403,6 +390,9 @@ const RecentWorkouts = ({ setSelectedPage }: Props) => {
               : w
           )
         );
+      } else {
+        // 401 = logged out (authFetch already tried refreshing the token)
+        alert(response.status === 401 ? "Please log in to like workouts." : data.error || "Failed to like workout");
       }
     } catch (error) {
       console.error("Error toggling like:", error);
